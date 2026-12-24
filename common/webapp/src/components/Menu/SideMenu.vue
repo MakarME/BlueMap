@@ -1,8 +1,8 @@
 <template>
   <Transition name="side-menu" @enter="buttonEnterAnimation(); $emit('enter', $event)">
     <div class="side-menu" v-if="open">
-      <MenuButton :close="open && rendered" :back="back" @action="$emit('back', $event)" />
-      <MenuButton class="full-close" v-if="open && back" :close="true" @action="$emit('close', $event)" />
+      <MenuButton :title="backLabel" :aria-label="backLabel" :close="open && rendered" :back="back" @action="$emit('back', $event)" />
+      <MenuButton class="full-close" :title="$t('mapUi.close')" :aria-label="$t('mapUi.close')" v-if="open && back" :close="true" @action="$emit('close', $event)" />
       <div class="title">{{ title }}</div>
       <div class="content">
         <slot />
@@ -33,6 +33,11 @@ export default {
       rendered: false
     }
   },
+  computed: {
+    backLabel() {
+      return this.$t(this.back ? "mapUi.back" : "mapUi.close");
+    }
+  },
   methods: {
     async buttonEnterAnimation() {
       this.rendered = false;
@@ -49,18 +54,19 @@ export default {
 
 .side-menu {
   position: fixed;
-  top: 0;
-  left: 0;
+  top: env(safe-area-inset-top);
+  right: env(safe-area-inset-right);
 
   overflow: hidden;
 
   pointer-events: auto;
 
-  width: 100%;
+  width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));
   max-width: 20em;
-  height: 100%;
+  height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 
-  filter: drop-shadow(1px 1px 3px #0008);
+  border-radius: 9px 0 0 9px;
+  box-shadow: var(--ff-shadow);
 
   background-color: var(--theme-bg);
   color: var(--theme-fg);
@@ -96,15 +102,20 @@ export default {
   }
 
   > .title {
+    font-family: var(--ff-heading);
+    font-weight: 700;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     line-height: 2em;
     text-align: center;
 
     background-color: inherit;
-    border-bottom: solid 1px var(--theme-bg-hover);
+    border-bottom: solid 1px var(--theme-bg-light);
 
-    padding: 0.5em;
+    padding: 0.5em 3em;
     @media (max-width: $mobile-break) {
-      padding: 0;
+      padding: 0 2em;
     }
   }
 
@@ -123,7 +134,7 @@ export default {
 
     hr {
       border: none;
-      border-bottom: solid 2px var(--theme-bg-hover);
+      border-bottom: solid 2px var(--theme-bg-light);
       margin: 0.5em 0;
     }
   }

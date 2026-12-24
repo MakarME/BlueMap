@@ -80,7 +80,7 @@ export default {
 <style lang="scss">
 
 #ff-mobile-controls {
-  font-size: 15vw;
+  font-size: min(15vw, 24vh);
 
   &.disabled {
     display: none;
@@ -114,16 +114,16 @@ export default {
   .move-fields {
     position: fixed;
 
-    bottom: 0.2em;
-    left: 0.2em;
+    bottom: calc(0.2em + env(safe-area-inset-bottom));
+    left: calc(0.2em + env(safe-area-inset-left));
 
   }
 
   .height-fields {
     position: fixed;
 
-    bottom: 0.2em;
-    right: 0.2em;
+    bottom: calc(0.2em + env(safe-area-inset-bottom));
+    right: calc(0.2em + env(safe-area-inset-right));
   }
 
 }

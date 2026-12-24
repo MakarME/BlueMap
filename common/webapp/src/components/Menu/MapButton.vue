@@ -43,12 +43,17 @@ export default {
   overflow-x: hidden;
   text-overflow: ellipsis;
 
-  &.selected {
-    background-color: var(--theme-bg-light);
-  }
-
   &:hover {
     background-color: var(--theme-bg-hover);
+  }
+
+  &.selected {
+    background-color: var(--ff-active);
+    color: var(--ff-active-text);
+
+    .id {
+      color: inherit;
+    }
   }
 
   .sky {

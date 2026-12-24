@@ -102,13 +102,15 @@ export class ControlsManager {
 			// prevent problems with the rotation when the angle is 0 (top-down) or distance is 0 (first-person)
 			let rotatableAngle = this.angle;
 			if (Math.abs(rotatableAngle) <= 0.0001) rotatableAngle = 0.0001;
-			else if (Math.abs(rotatableAngle) - Math.PI <= 0.0001) rotatableAngle = rotatableAngle - 0.0001;
+			else if (Math.abs(Math.abs(rotatableAngle) - Math.PI) <= 0.0001) rotatableAngle = rotatableAngle - 0.0001;
 			let rotatableDistance = this.distance;
 			if (Math.abs(rotatableDistance) <= 0.0001) rotatableDistance = 0.0001;
 
 			// fix distance for orthogonal-camera
 			if (this.ortho > 0) {
-				rotatableDistance = MathUtils.lerp(rotatableDistance, Math.max(rotatableDistance, 300), Math.pow(this.ortho, 8));
+				const weight = Math.pow(this.ortho, 8);
+				rotatableDistance = MathUtils.lerp(rotatableDistance, Math.max(rotatableDistance, 400), weight);
+				rotatableDistance += Math.sin(this.angle) * (1.5 * this.distance + 1000) * weight;
 			}
 
 			// calculate rotationVector
@@ -132,10 +134,10 @@ export class ControlsManager {
 				this.camera.far = far;
 			} else if (this.angle === 0) {
 				this.camera.near = 1;
-				this.camera.far = rotatableDistance + 300;
+				this.camera.far = rotatableDistance + 400;
 			} else {
 				this.camera.near = 1;
-				this.camera.far = 100000;
+				this.camera.far = rotatableDistance * 2 + 1000;
 			}
 
 			// event
@@ -211,6 +213,10 @@ export class ControlsManager {
 	 */
 	set ortho(ortho) {
 		this.camera.ortho = ortho;
+	}
+
+	get verticalPanScale() {
+		return this.ortho > 0 ? 1 / Math.cos(this.angle) : 1;
 	}
 
 	get distance() {

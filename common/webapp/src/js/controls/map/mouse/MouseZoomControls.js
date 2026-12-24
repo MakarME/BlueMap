@@ -67,7 +67,9 @@ export class MouseZoomControls {
         smoothing = MathUtils.clamp(smoothing, 0, 1);
 
         this.manager.distance *= Math.pow(1.5, this.deltaZoom * smoothing * this.speed);
-        this.manager.angle = Math.min(this.manager.angle, MapControls.getMaxPerspectiveAngleForDistance(this.manager.distance));
+        if (this.manager.ortho === 0) {
+            this.manager.angle = Math.min(this.manager.angle, MapControls.getMaxPerspectiveAngleForDistance(this.manager.distance));
+        }
 
         this.deltaZoom *= 1 - smoothing;
         if (Math.abs(this.deltaZoom) < 0.0001) {

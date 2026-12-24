@@ -1,12 +1,12 @@
 {
   "$schema": "https://json.schemastore.org/web-manifest-combined.json",
-  "name": "BlueMap",
-  "short_name": "BlueMap",
+  "name": "FirstFlame",
+  "short_name": "FirstFlame",
   "start_url": "..",
   "display": "standalone",
-  "background_color": "#181818",
-  "theme_color": "#006EDE",
-  "description": "BlueMap is a tool that generates 3D maps of your Minecraft worlds and displays them in your browser.",
+  "background_color": "#17201a",
+  "theme_color": "#17201a",
+  "description": "FirstFlame",
   "icons": [{
     "src": "logoCircle512.png",
     "sizes": "512x512",

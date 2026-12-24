@@ -83,7 +83,7 @@ export class Map {
 			perspectiveView: false,
 			flatView: false,
 			freeFlightView: false,
-			views: ["perspective", "flat", "free"],
+			views: ["flat", "iso", "perspective", "free"],
 			clientDecompression: clientDecompression
 		});
 
@@ -208,8 +208,8 @@ export class Map {
 				this.data.freeFlightView = worldSettings.freeFlightView !== undefined ? worldSettings.freeFlightView : this.data.freeFlightView;
 
 				this.data.views = [];
+				if (this.data.flatView) this.data.views.push("flat", "iso");
 				if (this.data.perspectiveView) this.data.views.push("perspective");
-				if (this.data.flatView) this.data.views.push("flat");
 				if (this.data.freeFlightView) this.data.views.push("free");
 
 				alert(this.events, `Settings for map '${this.data.id}' loaded.`, "fine");
@@ -434,12 +434,13 @@ export class Map {
 	terrainHeightAt(x, z) {
 		if (!this.isLoaded) return false;
 
+		const rayTop = 320 + 1;
 		this.raycaster.set(
-			new Vector3(x, 300, z), // ray-start
+			new Vector3(x, rayTop, z),
 			new Vector3(0, -1, 0) // ray-direction
 		);
 		this.raycaster.near = 1;
-		this.raycaster.far = 300;
+		this.raycaster.far = rayTop + 64;
 		this.raycaster.layers.enableAll();
 
 		let hiresTileHash = hashTile(Math.floor((x - this.data.hires.translate.x) / this.data.hires.tileSize.x), Math.floor((z - this.data.hires.translate.z) / this.data.hires.tileSize.z));
@@ -473,7 +474,12 @@ export class Map {
 			const texture = tile.model.material.uniforms?.textureImage?.value?.image;
 			if (texture == null) continue;
 
-			const color = getPixel(texture, x - tileX * scaledTileSize.x, z - tileZ * scaledTileSize.z + this.data.lowres.tileSize.z + 1);
+			// Each LOD uses the same texture dimensions. Metadata occupies the lower half.
+			const pixelX = (x - tileX * scaledTileSize.x) / scale;
+			const pixelZ = (z - tileZ * scaledTileSize.z) / scale + texture.height / 2;
+			if (pixelX >= texture.width || pixelZ >= texture.height) continue;
+			const color = getPixel(texture, pixelX, pixelZ);
+			if (color[3] === 0) continue;
 
 			let heightUnsigned = color[1] * 256.0 + color[2];
 			if (heightUnsigned >= 32768.0) {

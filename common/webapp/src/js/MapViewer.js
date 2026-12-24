@@ -251,7 +251,8 @@ export class MapViewer {
 						if (!covered || (object.material && !object.material.depthTest)) {
 							if (object.onClick && object.onClick({
 								data: data,
-								intersection: intersects[i]
+								intersection: intersects[i],
+								select: marker => dispatchEvent(this.events, "bluemapMarkerSelected", {marker})
 							})) return;
 						}
 

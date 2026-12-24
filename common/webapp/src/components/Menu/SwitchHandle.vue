@@ -12,12 +12,12 @@ export default {
 </script>
 
 <style lang="scss">
-.side-menu .switch {
+.side-menu .switch, .marker-panel .switch {
   height: 1em;
   width: 2em;
 
   border-radius: 1em;
-  background-color: var(--theme-bg-light);
+  background-color: var(--ff-switch-off);
 
   transition: background-color 0.3s;
 
@@ -28,7 +28,7 @@ export default {
     height: 0.75em;
     border-radius: 100%;
 
-    background-color: var(--theme-bg);
+    background-color: var(--theme-fg);
 
     position: relative;
     top: 0.125em;

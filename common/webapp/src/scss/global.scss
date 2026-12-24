@@ -23,38 +23,57 @@
  * THE SOFTWARE.
  */
 
-@font-face {
-  font-family: 'Quicksand';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 100 900;
-  src: local("Quicksand"), url("./fonts/Quicksand.ttf") format('truetype-variations');
-}
-
 @import "variables.scss";
 
-// ### global rules ###
 :root {
-  line-height: 1rem;
+  font: 400 16px/1rem 'Rubik Variable', sans-serif;
+  color-scheme: dark;
+  background: var(--theme-bg);
+  color: var(--theme-fg);
 
-  @include dark-theme;
+  --theme-bg: #17201a;
+  --theme-bg-hover: #1d2820;
+  --theme-bg-light: #3a4a3c;
+  --theme-fg: #f0f4ea;
+  --theme-fg-light: #b3c0b0;
+  --theme-switch-button-on: #5aa02c;
+  --ff-switch-off: #46554a;
+  --ff-panel: var(--theme-bg-hover);
+  --ff-active: #f2c230;
+  --ff-active-text: #1b1a08;
+  --ff-heading: 'Pixelify Sans Variable', sans-serif;
+  --ff-shadow: 0 3px 0 #0006;
+}
 
-  .theme-light {
-    @include light-theme;
+.map-ui button, .view-buttons button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--theme-bg-light);
   }
 
-  .theme-contrast {
-    @include contrast-theme;
+  &[aria-pressed="true"]:hover {
+    background: var(--ff-active);
   }
 }
 
-@media (prefers-color-scheme: light) {
-  :root {
-    @include light-theme;
+:focus-visible {
+  outline: 2px solid var(--ff-active) !important;
+  outline-offset: -3px;
+}
 
-    .theme-dark {
-      @include dark-theme;
-    }
+[aria-pressed="true"]:focus-visible {
+  outline-color: var(--ff-active-text) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
   }
 }
 
@@ -66,7 +85,8 @@ body {
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-weight: inherit;
+  font-family: var(--ff-heading);
+  font-weight: 700;
   font-size: inherit;
   text-align: left;
   margin: 1em 0 0.5em 0;

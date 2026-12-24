@@ -83,6 +83,7 @@ export class MouseMoveControls {
         smoothing = MathUtils.clamp(smoothing, 0, 1);
 
         let directionDelta = MouseMoveControls.tempVec2_1.copy(this.deltaPosition);
+        directionDelta.y *= this.manager.verticalPanScale;
         directionDelta.rotateAround(VEC2_ZERO, this.manager.rotation);
 
         this.manager.position.x += directionDelta.x * smoothing * this.manager.distance * this.speed * this.pixelToSpeedMultiplierX;

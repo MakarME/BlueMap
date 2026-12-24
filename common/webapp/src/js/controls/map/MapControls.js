@@ -41,6 +41,9 @@ import {TouchAngleControls} from "./touch/TouchAngleControls";
 import {TouchZoomControls} from "./touch/TouchZoomControls";
 import {reactive} from "vue";
 
+export const ISO_ANGLE = MathUtils.degToRad(55);
+export const ISO_HEIGHT = 63;
+
 const HALF_PI = Math.PI * 0.5;
 const HALF_PI_DIV = 1 / HALF_PI;
 
@@ -83,6 +86,8 @@ export class MapControls {
         this.touchZoom = new TouchZoomControls(this.hammer);
 
         this.mapHeight = new MapHeightControls(0.2, 0.1);
+        this.isoTargetLocked = false;
+        this.resetIsoStep();
 
         this.lastTap = -1;
         this.lastTapCenter = null;
@@ -147,7 +152,8 @@ export class MapControls {
      * @param map {Map}
      */
     update(delta, map) {
-        this.manager.position.y = -10000; // reset target y position
+        const iso = this.manager.ortho === 1 && this.manager.angle !== 0;
+        if (!iso) this.manager.position.y = -10000;
 
         // move
         MapControls._beforeMoveTemp.copy(this.manager.position);
@@ -156,7 +162,8 @@ export class MapControls {
         this.touchMove.update(delta, map);
 
         // if moved, stop following the marker and give back control
-        if (this.data.followingPlayer && !MapControls._beforeMoveTemp.equals(this.manager.position)) {
+        if (!MapControls._beforeMoveTemp.equals(this.manager.position)) {
+            this.isoTargetLocked = false;
             this.stopFollowingPlayerMarker();
         }
 
@@ -165,23 +172,27 @@ export class MapControls {
             this.manager.position.copy(this.data.followingPlayer.position);
         }
 
+        // Compare only changes made by input, excluding view transitions and URL restoration.
+        const {distance, rotation} = this.manager;
         // zoom
         this.mouseZoom.update(delta, map);
         this.keyZoom.update(delta, map);
         this.touchZoom.update(delta, map);
 
+        if (distance !== this.manager.distance) this.isoTargetLocked = false;
         this.manager.distance = softClamp(this.manager.distance, this.minDistance, this.maxDistance, 0.8);
 
         // rotation
         this.mouseRotate.update(delta, map);
         this.keyRotate.update(delta, map);
         this.touchRotate.update(delta, map);
+        if (rotation !== this.manager.rotation) this.isoTargetLocked = false;
 
         const rotating = this.mouseRotate.moving || this.touchRotate.moving ||
             this.keyRotate.left || this.keyRotate.right
 
-        // snap rotation to north on orthographic view
-        if (this.manager.ortho !== 0 && Math.abs(this.manager.rotation) < (rotating ? 0.05 : 0.3)) {
+        // snap rotation to north in flat view
+        if (this.manager.ortho !== 0 && this.manager.angle === 0 && Math.abs(this.manager.rotation) < (rotating ? 0.05 : 0.3)) {
             this.manager.rotation = softClamp(this.manager.rotation, 0, 0, 0.1);
         }
 
@@ -194,9 +205,51 @@ export class MapControls {
         }
 
         // target height
-        if (this.manager.ortho === 0 || this.manager.angle === 0) {
+        if (!iso) {
             this.mapHeight.update(delta, map);
+        } else if (!this.data.followingPlayer) {
+            this.updateIsoHeight(delta, map);
         }
+    }
+
+    resetIsoStep(restHeight = null) {
+        this.isoStep = 0;
+        this.isoRestHeight = restHeight;
+    }
+
+    isoTargetHeight(map, {x, z}) {
+        const height = map.terrainHeightAt(x, z);
+        this.isoTargetLocked = true;
+        this.resetIsoStep();
+        return height === false ? ISO_HEIGHT : height;
+    }
+
+    updateIsoHeight(delta, map) {
+        const {position, angle, rotation} = this.manager;
+        if (!position.equals(this.manager.lastPosition) || rotation !== this.manager.lastRotation) this.resetIsoStep();
+
+        const height = map.terrainHeightAt(position.x, position.z);
+        if (height === false) return;
+
+        const error = height - position.y;
+        const smoothing = Math.min(1 - Math.pow(0.9, delta / 16.666), 0.2);
+        if (this.isoTargetLocked) {
+            position.y = Math.abs(error) < 0.001 ? height : position.y + error * smoothing;
+            return;
+        }
+        if (height === this.isoRestHeight) return;
+        // Shrink faster on reversals than we grow so cliff edges converge.
+        const limit = Math.abs(this.isoStep) * (error * this.isoStep < 0 ? 0.5 : 1.5) || Infinity;
+        if (Math.abs(error) < 0.001 || limit < 0.00001) return this.resetIsoStep(height);
+        const dy = MathUtils.clamp(error * smoothing, -limit, limit);
+        this.isoRestHeight = null;
+        this.isoStep = dy;
+
+        // Only displacement along the current view ray preserves the orthographic image.
+        const horizontal = dy * Math.tan(angle);
+        position.x -= horizontal * Math.sin(rotation);
+        position.z += horizontal * Math.cos(rotation);
+        position.y += dy;
     }
 
     reset() {
@@ -246,6 +299,8 @@ export class MapControls {
      */
     followPlayerMarker(marker) {
         if (marker.isPlayerMarker) marker = marker.data;
+        this.isoTargetLocked = false;
+        this.resetIsoStep();
         this.data.followingPlayer = marker;
     }
 

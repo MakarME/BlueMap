@@ -47,11 +47,12 @@ export class PlayerMarker extends Marker {
         };
 
         this.elementObject = new CSS2DObject(htmlToElement(`
-<div id="bm-marker-${this.data.id}" class="bm-marker-${this.data.type}">
-    <img src="${this.data.playerHead}" alt="playerhead" draggable="false">
+<div class="bm-marker-player">
+    <img alt="playerhead" draggable="false">
     <div class="bm-player-name"></div>
 </div>
         `));
+        this.element.id = `bm-marker-${this.data.id}`;
         this.elementObject.onBeforeRender = (renderer, scene, camera) => this.onBeforeRender(renderer, scene, camera);
 
         this.playerHeadElement = this.element.getElementsByTagName("img")[0];
@@ -64,6 +65,7 @@ export class PlayerMarker extends Marker {
         this.playerHeadElement.addEventListener('error', () => {
             this.playerHeadElement.src = "assets/steve.png";
         }, {once: true});
+        this.playerHeadElement.src = this.data.playerHead;
 
         this.add(this.elementObject);
     }
@@ -150,8 +152,8 @@ export class PlayerMarker extends Marker {
         // update name
         let name = markerData.name || this.data.playerUuid;
         this.data.name = name;
-        if (this.playerNameElement.innerHTML !== name)
-            this.playerNameElement.innerHTML = name;
+        if (this.playerNameElement.textContent !== name)
+            this.playerNameElement.textContent = name;
 
         // update world
         this.data.foreign = markerData.foreign;

@@ -105,8 +105,8 @@ export class MarkerManager {
      */
     update() {
         return this.loadMarkerFile()
-            .then(markerFileData => this.updateFromData(markerFileData))
-            .catch(() => this.clear());
+            .then(markerFileData => !this.disposed && this.updateFromData(markerFileData))
+            .catch(() => { if (!this.disposed) this.clear(); });
     }
 
     /**

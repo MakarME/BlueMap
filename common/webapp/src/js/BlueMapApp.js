@@ -24,7 +24,7 @@
  */
 import "./BlueMap";
 import {MapViewer} from "./MapViewer";
-import {MapControls} from "./controls/map/MapControls";
+import {ISO_ANGLE, MapControls} from "./controls/map/MapControls";
 import {FreeFlightControls} from "./controls/freeflight/FreeFlightControls";
 import {MathUtils, Vector3} from "three";
 import {Map as BlueMapMap} from "./map/Map";
@@ -98,13 +98,12 @@ export class BlueMapApp {
             controls: {
                 state: "perspective",
                 mouseSensitivity: 1,
-                showZoomButtons: true,
                 invertMouse: false,
                 pauseTileLoading: false
             },
             menu: this.mainMenu,
             maps: [],
-            theme: null,
+            selectedMarker: null,
             screenshot: {
                 clipboard: true
             },
@@ -131,6 +130,7 @@ export class BlueMapApp {
 
         this.hashUpdateTimeout = null;
         this.viewAnimation = null;
+        this.activeTurn = null;
     }
 
 
@@ -261,6 +261,7 @@ export class BlueMapApp {
         let map = this.mapsMap.get(mapId);
         if (!map) return Promise.reject(`There is no map with the id "${mapId}" loaded!`);
 
+        this.appState.selectedMarker = null;
         if (this.playerMarkerManager) this.playerMarkerManager.dispose();
         if (this.markerFileManager) this.markerFileManager.dispose();
 
@@ -279,6 +280,7 @@ export class BlueMapApp {
     }
 
     resetCamera() {
+        this.cancelViewAnimations();
         let map = this.mapViewer.map;
         let controls = this.mapViewer.controlsManager;
 
@@ -296,6 +298,10 @@ export class BlueMapApp {
 
         if (this.settings.defaultToFlatView && map.hasView("flat")) {
             this.setFlatView();
+        }
+
+        else if (map.hasView("iso")) {
+            this.setIsoView();
         }
 
         else if (!map.hasView("perspective")) {
@@ -504,6 +510,10 @@ export class BlueMapApp {
     }
 
     initGeneralEvents() {
+        this.events.addEventListener("bluemapMarkerSelected", event => {
+            this.appState.selectedMarker = event.detail.marker.data;
+        });
+
         //close menu on fullscreen
         document.addEventListener("fullscreenchange", evt => {
             if (document.fullscreenElement) {
@@ -512,10 +522,43 @@ export class BlueMapApp {
         });
     }
 
+    viewTransition() {
+        return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 650;
+    }
+
+    cancelViewAnimations() {
+        this.viewAnimation?.cancel();
+        this.viewAnimation = null;
+        this.activeTurn?.animation.cancel();
+    }
+
+    rotateView() {
+        const cm = this.mapViewer.controlsManager;
+        const state = this.appState.controls.state;
+        if (!cm.controls || (state !== "iso" && state !== "perspective")) return;
+        this.mapControls.isoTargetLocked = false;
+
+        // Keep unwrapped angles across clicks, even when the camera wraps at PI.
+        const previous = this.activeTurn;
+        const start = previous?.current ?? cm.rotation;
+        const target = (previous?.target ?? start) + Math.PI / 2;
+        previous?.animation.cancel();
+
+        const turn = {current: start, target};
+        this.activeTurn = turn;
+        turn.animation = animate(p => {
+            turn.current = MathUtils.lerp(start, target, EasingFunctions.easeInOutQuad(p));
+            cm.rotation = turn.current;
+        }, this.viewTransition(), finished => {
+            this.activeTurn = null;
+            if (finished) this.updatePageAddress();
+        });
+    }
+
     setPerspectiveView(transition = 0, minDistance = 5) {
         if (!this.mapViewer.map) return;
         if (!this.mapViewer.map.data.perspectiveView) return;
-        if (this.viewAnimation) this.viewAnimation.cancel();
+        this.cancelViewAnimations();
 
         let cm = this.mapViewer.controlsManager;
         cm.controls = null;
@@ -527,7 +570,9 @@ export class BlueMapApp {
         let targetY = MathUtils.lerp(this.mapViewer.map.terrainHeightAt(cm.position.x, cm.position.z) + 3, 0, targetDistance / 500);
 
         let startAngle = cm.angle;
-        let targetAngle = Math.min(Math.PI / 2, startAngle, MapControls.getMaxPerspectiveAngleForDistance(targetDistance));
+        const fromFlat = this.appState.controls.state === "flat" && Math.abs(startAngle) < 0.0001;
+        const desiredAngle = fromFlat ? MathUtils.degToRad(50) : startAngle;
+        let targetAngle = Math.min(Math.PI / 2, desiredAngle, MapControls.getMaxPerspectiveAngleForDistance(targetDistance));
 
         let startOrtho = cm.ortho;
         let startTilt = cm.tilt;
@@ -551,9 +596,23 @@ export class BlueMapApp {
     }
 
     setFlatView(transition = 0, minDistance = 5) {
+        this.setOrthographicView("flat", transition, minDistance);
+    }
+
+    setIsoView(transition = 0, minDistance = 5) {
+        this.setOrthographicView("iso", transition, minDistance);
+    }
+
+    setIsoTarget(position, startY = 0, progress = 1) {
+        if (this.appState.controls.state !== "iso" || this.mapControls.data.followingPlayer) return;
+        const targetY = this.mapControls.isoTargetHeight(this.mapViewer.map, position);
+        this.mapViewer.controlsManager.position.y = MathUtils.lerp(startY, targetY, progress);
+    }
+
+    setOrthographicView(view, transition, minDistance) {
         if (!this.mapViewer.map) return;
         if (!this.mapViewer.map.data.flatView) return;
-        if (this.viewAnimation) this.viewAnimation.cancel();
+        this.cancelViewAnimations();
 
         let cm = this.mapViewer.controlsManager;
         cm.controls = null;
@@ -561,7 +620,12 @@ export class BlueMapApp {
         let startDistance = cm.distance;
         let targetDistance = Math.max(5, minDistance, startDistance);
 
-        let startRotation = cm.rotation;
+        this.appState.controls.state = view;
+        const iso = view === "iso";
+        const startY = cm.position.y;
+        const targetRotation = iso ? Math.PI / 4 : 0;
+        const delta = cm.rotation - targetRotation;
+        const startRotation = targetRotation + Math.atan2(Math.sin(delta), Math.cos(delta));
         let startAngle = cm.angle;
         let startOrtho = cm.ortho;
         let startTilt = cm.tilt;
@@ -569,8 +633,9 @@ export class BlueMapApp {
         this.viewAnimation = animate(p => {
             let ep = EasingFunctions.easeInOutQuad(p);
             cm.distance = MathUtils.lerp(startDistance, targetDistance, ep);
-            cm.rotation = MathUtils.lerp(startRotation, 0, ep);
-            cm.angle = MathUtils.lerp(startAngle, 0, ep);
+            this.setIsoTarget(cm.position, startY, ep);
+            cm.rotation = MathUtils.lerp(startRotation, targetRotation, ep);
+            cm.angle = MathUtils.lerp(startAngle, iso ? ISO_ANGLE : 0, ep);
             cm.ortho = MathUtils.lerp(startOrtho, 1, p);
             cm.tilt = MathUtils.lerp(startTilt, 0, ep);
         }, transition, finished => {
@@ -580,14 +645,12 @@ export class BlueMapApp {
                 this.updatePageAddress();
             }
         });
-
-        this.appState.controls.state = "flat";
     }
 
     setFreeFlight(transition = 0, targetY = undefined) {
         if (!this.mapViewer.map) return;
         if (!this.mapViewer.map.data.freeFlightView) return;
-        if (this.viewAnimation) this.viewAnimation.cancel();
+        this.cancelViewAnimations();
 
         let cm = this.mapViewer.controlsManager;
         cm.controls = null;
@@ -631,31 +694,6 @@ export class BlueMapApp {
             this.mapViewer.stats.showPanel(0);
         } else {
             this.mapViewer.stats.showPanel(-1);
-        }
-    }
-
-    setTheme(theme) {
-        this.appState.theme = theme;
-
-        if (theme === "light") {
-            this.mapViewer.rootElement.classList.remove("theme-dark");
-            this.mapViewer.rootElement.classList.remove("theme-contrast");
-            this.mapViewer.rootElement.classList.add("theme-light");
-        }
-        else if (theme === "dark") {
-            this.mapViewer.rootElement.classList.remove("theme-light");
-            this.mapViewer.rootElement.classList.remove("theme-contrast");
-            this.mapViewer.rootElement.classList.add("theme-dark");
-        }
-        else if (theme === "contrast") {
-            this.mapViewer.rootElement.classList.remove("theme-light");
-            this.mapViewer.rootElement.classList.remove("theme-dark");
-            this.mapViewer.rootElement.classList.add("theme-contrast");
-        }
-        else {
-            this.mapViewer.rootElement.classList.remove("theme-light");
-            this.mapViewer.rootElement.classList.remove("theme-dark");
-            this.mapViewer.rootElement.classList.remove("theme-contrast");
         }
     }
 
@@ -707,9 +745,7 @@ export class BlueMapApp {
         this.appState.controls.mouseSensitivity = this.loadUserSetting("mouseSensitivity", this.appState.controls.mouseSensitivity);
         this.appState.controls.invertMouse = this.loadUserSetting("invertMouse", this.appState.controls.invertMouse);
         this.appState.controls.pauseTileLoading = this.loadUserSetting("pauseTileLoading", this.appState.controls.pauseTileLoading);
-        this.appState.controls.showZoomButtons = this.loadUserSetting("showZoomButtons", this.appState.controls.showZoomButtons);
         this.updateControlsSettings();
-        this.setTheme(this.loadUserSetting("theme", this.appState.theme));
         this.setScreenshotClipboard(this.loadUserSetting("screenshotClipboard", this.appState.screenshot.clipboard));
         await setLanguage(this.loadUserSetting("lang", i18n.locale.value));
         this.setChunkBorders(this.loadUserSetting("chunkBorders", this.mapViewer.data.uniforms.chunkBorders.value))
@@ -729,8 +765,6 @@ export class BlueMapApp {
         this.saveUserSetting("mouseSensitivity", this.appState.controls.mouseSensitivity);
         this.saveUserSetting("invertMouse", this.appState.controls.invertMouse);
         this.saveUserSetting("pauseTileLoading", this.appState.controls.pauseTileLoading);
-        this.saveUserSetting("showZoomButtons", this.appState.controls.showZoomButtons);
-        this.saveUserSetting("theme", this.appState.theme);
         this.saveUserSetting("screenshotClipboard", this.appState.screenshot.clipboard);
         this.saveUserSetting("lang", i18n.locale.value);
         this.saveUserSetting("chunkBorders", this.mapViewer.data.uniforms.chunkBorders.value);
@@ -776,23 +810,27 @@ export class BlueMapApp {
 
     updatePageAddress = () => {
         let hash = "#";
+        const iso = this.appState.controls.state === "iso";
 
         if (this.mapViewer.map) {
             hash += this.mapViewer.map.data.id;
 
             let controls = this.mapViewer.controlsManager;
-            hash += ":" + round(controls.position.x, 0);
-            hash += ":" + round(controls.position.y, 0);
-            hash += ":" + round(controls.position.z, 0);
-            hash += ":" + round(controls.distance, 0);
-            hash += ":" + round(controls.rotation, 2);
+            const format = (value, precision) => round(value, iso ? 3 : precision);
+            hash += ":" + format(controls.position.x, 0);
+            hash += ":" + format(controls.position.y, 0);
+            hash += ":" + format(controls.position.z, 0);
+            hash += ":" + format(controls.distance, 0);
+            hash += ":" + format(controls.rotation, 2);
             hash += ":" + round(controls.angle, 2);
             hash += ":" + round(controls.tilt, 2);
             hash += ":" + round(controls.ortho, 0);
             hash += ":" + this.appState.controls.state;
         }
 
-        history.replaceState(undefined, undefined, hash);
+        // A reload can resume a view ray even when its pivot is off the ground at a cliff.
+        const state = iso ? {hash, isoTargetLocked: this.mapControls.isoTargetLocked} : undefined;
+        history.replaceState(state, undefined, hash);
 
         document.title = i18n.t("pageTitle", {
             map: this.mapViewer.map ? this.mapViewer.map.data.name : "?",
@@ -817,6 +855,12 @@ export class BlueMapApp {
 
         // load full location
         if (values.length !== 10) return false;
+        const numbers = values.slice(1, 9).map(value => value.trim() ? Number(value) : NaN);
+        if (!numbers.every(Number.isFinite)) return false;
+        const [x, y, z, distance, rotation, angle, tilt, ortho] = numbers;
+        const iso = values[9] === "iso";
+        const savedView = iso && history.state?.hash === "#" + hash ? history.state : null;
+        if (iso && !this.mapsMap.get(values[0])?.data.flatView) return false;
 
         let controls = this.mapViewer.controlsManager;
         controls.controls = null;
@@ -829,20 +873,21 @@ export class BlueMapApp {
             }
         }
 
+        if (iso) controls.position.set(x, y, z);
         switch (values[9]) {
+            case "iso" : this.setIsoView(0); break;
             case "flat" : this.setFlatView(0); break;
             case "free" : this.setFreeFlight(0, controls.position.y); break;
             default : this.setPerspectiveView(0); break;
         }
 
-        controls.position.x = parseFloat(values[1]);
-        controls.position.y = parseFloat(values[2]);
-        controls.position.z = parseFloat(values[3]);
-        controls.distance = parseFloat(values[4]);
-        controls.rotation = parseFloat(values[5]);
-        controls.angle = parseFloat(values[6]);
-        controls.tilt = parseFloat(values[7]);
-        controls.ortho = parseFloat(values[8]);
+        if (savedView) this.mapControls.isoTargetLocked = savedView.isoTargetLocked;
+        if (!iso || savedView) controls.position.set(x, y, z);
+        controls.distance = distance;
+        controls.rotation = rotation % (2 * Math.PI);
+        controls.angle = iso ? ISO_ANGLE : angle;
+        controls.tilt = iso ? 0 : tilt;
+        controls.ortho = iso ? 1 : ortho;
 
         this.updatePageAddress();
         this.mapViewer.updateLoadedMapArea();
@@ -851,6 +896,7 @@ export class BlueMapApp {
     }
 
     mapInteraction = event => {
+        this.appState.selectedMarker = null;
         if (event.detail.data.doubleTap) {
             let cm = this.mapViewer.controlsManager;
             let pos = event.detail.hit?.point || event.detail.object?.getWorldPosition(new Vector3());
@@ -861,6 +907,7 @@ export class BlueMapApp {
 
             let startX = cm.position.x;
             let targetX = pos.x;
+            const startY = cm.position.y;
 
             let startZ = cm.position.z;
             let targetZ = pos.z;
@@ -870,7 +917,8 @@ export class BlueMapApp {
                 cm.distance = MathUtils.lerp(startDistance, targetDistance, ep);
                 cm.position.x = MathUtils.lerp(startX, targetX, ep);
                 cm.position.z = MathUtils.lerp(startZ, targetZ, ep);
-            }, 500);
+                this.setIsoTarget(pos, startY, ep);
+            }, this.viewTransition() ? 500 : 0);
         }
     }
 

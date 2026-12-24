@@ -41,7 +41,8 @@ export class PopupMarker extends Marker {
         this.events = events;
         this.visible = false;
 
-        this.elementObject = new CSS2DObject(htmlToElement(`<div id="bm-marker-${this.data.id}" class="bm-marker-${this.data.type}">Test</div>`));
+        this.elementObject = new CSS2DObject(htmlToElement(`<div class="bm-marker-popup">Test</div>`));
+        this.element.id = `bm-marker-${this.data.id}`;
         this.elementObject.position.set(0.5, 1, 0.5);
         this.elementObject.disableDepthTest = true;
         this.addEventListener( 'removed', () => {

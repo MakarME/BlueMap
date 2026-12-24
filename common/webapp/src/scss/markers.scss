@@ -60,11 +60,15 @@
   .bm-marker-popup {
     transform: translate(-50%, -100%) translate(0, -0.5em);
 
+    width: max-content;
     max-width: 15em;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    border-radius: 8px;
 
     color: var(--theme-fg);
-    background-color: var(--theme-bg);
-    filter: drop-shadow(1px 1px 3px #0008);
+    background-color: var(--ff-panel);
+    box-shadow: var(--ff-shadow);
     padding: 0.5em;
 
     > hr {
@@ -81,7 +85,7 @@
 
       content: '';
       border: solid 0.5em transparent;
-      border-top-color: var(--theme-bg);
+      border-top-color: var(--ff-panel);
     }
   }
 
@@ -112,7 +116,7 @@
 
           content: attr(data-tooltip);
 
-          background: var(--theme-bg);
+          background: var(--ff-panel);
           color: var(--theme-fg-light);
           filter: drop-shadow(1px 1px 3px #0008);
           font-size: 0.75em;
@@ -157,40 +161,41 @@
     }
   }
 
-  .bm-marker-player {
-    position: relative;
+  .bm-marker-html.ff-city-name {
     transform: translate(-50%, -50%);
-    filter: drop-shadow(1px 1px 3px #0008);
+    font: 700 24px/1.2 var(--ff-heading);
+    color: var(--theme-fg);
+    text-shadow: -1px -1px 0 #0e140f, 1px -1px 0 #0e140f,
+                 -1px 1px 0 #0e140f, 1px 1px 0 #0e140f;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .bm-marker-player {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    width: max-content;
+    transform: translate(-50%, -50%);
+    background: #0e140fd9;
+    border-radius: 4px;
+    padding: 3px;
+    color: var(--theme-fg);
+    font-size: 14px;
 
     img {
-      width: 32px;
+      width: 20px;
+      height: 20px;
       image-rendering: pixelated;
-
-      transition: width 0.3s;
     }
 
     .bm-player-name {
-      position: absolute;
-      top: -0.5em;
-      left: 50%;
-      transform: translate(-50%, -100%);
-
-      padding: 0.25em;
-      background-color: #0008;
-      color: #fff;
-
-      transition: opacity 0.3s;
+      padding-right: 3px;
+      white-space: nowrap;
     }
 
-    &[distance-data="med"],
-    &[distance-data="far"] {
-      img {
-        width: 16px;
-      }
-
-      .bm-player-name {
-        opacity: 0;
-      }
+    &[distance-data="far"] .bm-player-name {
+      display: none;
     }
   }
 }

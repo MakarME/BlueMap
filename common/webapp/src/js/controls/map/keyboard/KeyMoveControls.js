@@ -103,6 +103,7 @@ export class KeyMoveControls {
         smoothing = MathUtils.clamp(smoothing, 0, 1);
 
         let rotatedDelta = KeyMoveControls.temp_v2.copy(this.deltaPosition);
+        rotatedDelta.y *= this.manager.verticalPanScale;
         rotatedDelta.rotateAround(VEC2_ZERO, this.manager.rotation);
 
         this.manager.position.x += rotatedDelta.x * smoothing * this.manager.distance * this.speed * delta * 0.06;

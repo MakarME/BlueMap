@@ -1,7 +1,7 @@
 <template>
-  <div class="svg-button" :class="{active: active}" @click="$emit('action', $event)">
+  <button type="button" class="svg-button" :class="{active: active}" @click="$emit('action', $event)">
     <slot />
-  </div>
+  </button>
 </template>
 
 <script>
@@ -15,6 +15,9 @@
 
 <style lang="scss">
 .svg-button {
+  font: inherit;
+  padding: 0;
+  border: none;
   position: relative;
   pointer-events: auto;
   overflow: hidden;

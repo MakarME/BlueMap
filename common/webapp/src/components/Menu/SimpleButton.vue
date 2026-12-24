@@ -48,7 +48,8 @@ export default {
   }
 
   &.active {
-    background-color: var(--theme-bg-light);
+    background-color: var(--ff-active);
+    color: var(--ff-active-text);
   }
 
   > .submenu-icon {

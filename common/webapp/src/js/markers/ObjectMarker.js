@@ -23,9 +23,6 @@
  * THE SOFTWARE.
  */
 import {Marker} from "./Marker";
-import {CSS2DObject} from "../util/CSS2DRenderer";
-import {animate, htmlToElement} from "../util/Utils";
-import {Vector3} from "three";
 
 export class ObjectMarker extends Marker {
 
@@ -46,23 +43,24 @@ export class ObjectMarker extends Marker {
     }
 
     onClick(event) {
-        let pos = new Vector3();
-        if (event.intersection) {
-            pos.copy(event.intersection.pointOnLine || event.intersection.point);
-            pos.sub(this.position);
-        }
-
         if (event.data.doubleTap) return false;
 
         if (this.data.detail || this.data.label) {
-            let popup = new LabelPopup(this.data.detail || this.data.label);
-            popup.position.copy(pos);
-            this.add(popup);
-            popup.open();
+            event.select?.(this);
         }
 
-        if (this.data.link){
-            window.open(this.data.link, this.data.newTab ? '_blank' : '_self');
+        if (this.data.link) {
+            let url;
+            try {
+                url = new URL(this.data.link, location.href);
+            } catch {
+                return true;
+            }
+
+            if (url.protocol === "http:" || url.protocol === "https:") {
+                if (this.data.newTab) window.open(url.href, '_blank', 'noopener');
+                else window.open(url.href, '_self');
+            }
         }
 
         return true;
@@ -102,66 +100,6 @@ export class ObjectMarker extends Marker {
         // update link
         this.data.link = markerData.link || null;
         this.data.newTab = !!markerData.newTab;
-    }
-
-}
-
-export class LabelPopup extends CSS2DObject {
-
-    /**
-     * @param label {string}
-     */
-    constructor(label) {
-        super(htmlToElement(`<div class="bm-marker-labelpopup">${label}</div>`));
-    }
-
-    /**
-     * @param autoClose {boolean} - whether this object should be automatically closed and removed again on any other interaction
-     */
-    open(autoClose = true) {
-        let targetOpacity = this.element.style.opacity || 1;
-
-        this.element.style.opacity = 0;
-        let inAnimation = animate(progress => {
-            this.element.style.opacity = (progress * targetOpacity).toString();
-        }, 300);
-
-        if (autoClose) {
-            let removeHandler = evt => {
-                if (evt.composedPath().includes(this.element)) return;
-
-                inAnimation.cancel();
-                this.close();
-
-                window.removeEventListener("mousedown", removeHandler);
-                window.removeEventListener("touchstart", removeHandler);
-                window.removeEventListener("keydown", removeHandler);
-                window.removeEventListener("mousewheel", removeHandler);
-            };
-
-            // add listeners delayed to prevent closing
-            window.setTimeout(() => {
-                window.addEventListener("mousedown", removeHandler);
-                window.addEventListener("touchstart", removeHandler, { passive: true });
-                window.addEventListener("keydown", removeHandler);
-                window.addEventListener("mousewheel", removeHandler);
-            }, 100);
-        }
-    }
-
-    /**
-     * @param remove {boolean} - whether this object should be removed from its parent when the close-animation finished
-     */
-    close(remove = true) {
-        let startOpacity = parseFloat(this.element.style.opacity);
-
-        animate(progress => {
-            this.element.style.opacity = (startOpacity - progress * startOpacity).toString();
-        }, 300, completed => {
-            if (remove && completed && this.parent) {
-                this.parent.remove(this);
-            }
-        });
     }
 
 }

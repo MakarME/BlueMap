@@ -40,7 +40,8 @@ export class HtmlMarker extends Marker {
 
         this.data.classes = [];
 
-        this.elementObject = new CSS2DObject(htmlToElement(`<div id="bm-marker-${this.data.id}" class="bm-marker-${this.data.type}"></div>`));
+        this.elementObject = new CSS2DObject(htmlToElement(`<div class="bm-marker-html"></div>`));
+        this.element.id = `bm-marker-${this.data.id}`;
         this.elementObject.onBeforeRender = (renderer, scene, camera) => this.onBeforeRender(renderer, scene, camera);
 
         this.fadeDistanceMin = 0;

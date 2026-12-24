@@ -9,11 +9,13 @@
     "lint": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs --fix --ignore-path .gitignore"
   },
   "dependencies": {
+    "@fontsource-variable/pixelify-sans": "^5.3.1",
+    "@fontsource-variable/rubik": "^5.3.1",
     "hammerjs": "^2.0.10",
+    "hocon-parser": "^1.0.1",
     "three": "^0.187.0",
     "vue": "^3.5.47",
-    "vue-i18n": "^11.4.25",
-    "hocon-parser": "^1.0.1"
+    "vue-i18n": "^11.4.25"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.2.1",

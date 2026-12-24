@@ -36,9 +36,10 @@ export class PoiMarker extends HtmlMarker {
 
         this.data.detail = null;
 
-        this.html = `<img src="" alt="POI Icon (${this.data.id})" class="bm-marker-poi-icon" draggable="false" style="pointer-events: auto"><div class="bm-marker-poi-label"></div>`;
+        this.html = `<img class="bm-marker-poi-icon" draggable="false" style="pointer-events: auto"><div class="bm-marker-poi-label"></div>`;
 
         this.iconElement = this.element.getElementsByTagName("img").item(0);
+        this.iconElement.alt = `POI Icon (${this.data.id})`;
         this.labelElement = this.element.getElementsByTagName("div").item(0);
 
         this._lastIcon = null;
@@ -129,9 +130,10 @@ export class PoiMarker extends HtmlMarker {
         }
 
         // update detail
-        if (this.data.detail !== markerData.detail){
-            this.data.detail = markerData.detail || this.data.label;
-            this.labelElement.innerHTML = this.data.detail || "";
+        let detail = markerData.detail || this.data.label || "";
+        if (this.data.detail !== detail) {
+            this.data.detail = detail;
+            this.labelElement.textContent = detail;
         }
 
         // update icon

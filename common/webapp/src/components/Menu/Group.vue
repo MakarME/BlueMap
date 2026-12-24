@@ -21,10 +21,13 @@ export default {
   position: relative;
   margin: 2em 0 1em;
   padding-top: 1em;
-  border: solid 2px var(--theme-bg-hover);
+  border: solid 1px var(--theme-bg-light);
+  border-radius: 8px;
 
 
   > .title {
+    font-family: var(--ff-heading);
+    font-weight: 700;
     position: absolute;
     top: calc(-0.5em - 1px);
     right: 0.5em;

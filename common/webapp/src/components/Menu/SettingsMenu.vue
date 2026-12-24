@@ -1,9 +1,7 @@
 <template>
   <div>
     <Group v-if="showViewControls" :title="$t('controls.title')" >
-      <SimpleButton v-if="mapViewer.map.perspectiveView" :active="appState.controls.state === 'perspective'" @action="$bluemap.setPerspectiveView(500, appState.controls.state === 'free' ? 100 : 0)">{{$t('controls.perspective.button')}}</SimpleButton>
-      <SimpleButton v-if="mapViewer.map.flatView" :active="appState.controls.state === 'flat'" @action="$bluemap.setFlatView(500, appState.controls.state === 'free' ? 100 : 0)">{{$t('controls.flatView.button')}}</SimpleButton>
-      <SimpleButton v-if="mapViewer.map.freeFlightView" :active="appState.controls.state === 'free'" @action="$bluemap.setFreeFlight(500)">{{$t('controls.freeFlight.button')}}</SimpleButton>
+      <ViewButtons />
     </Group>
 
     <Group :title="$t('lighting.title')">
@@ -28,21 +26,10 @@
       <SwitchButton :on="!appState.controls.pauseTileLoading" @action="appState.controls.pauseTileLoading = !appState.controls.pauseTileLoading; $bluemap.saveUserSettings()">{{ $t("renderDistance.loadHiresWhileMoving") }}</SwitchButton>
     </Group>
 
-    <Group :title="$t('mapControls.title')">
-      <SwitchButton :on="appState.controls.showZoomButtons" @action="appState.controls.showZoomButtons = !appState.controls.showZoomButtons; $bluemap.saveUserSettings()">{{ $t("mapControls.showZoomButtons") }}</SwitchButton>
-    </Group>
-
     <Group :title="$t('freeFlightControls.title')">
       <Slider :value="appState.controls.mouseSensitivity" :min="0.1" :max="5" :step="0.05"
               @update="appState.controls.mouseSensitivity = $event; $bluemap.updateControlsSettings();" @lazy="$bluemap.saveUserSettings()">{{ $t("freeFlightControls.mouseSensitivity") }}</Slider>
       <SwitchButton :on="appState.controls.invertMouse" @action="appState.controls.invertMouse = !appState.controls.invertMouse; $bluemap.updateControlsSettings(); $bluemap.saveUserSettings()">{{ $t("freeFlightControls.invertMouseY") }}</SwitchButton>
-    </Group>
-
-    <Group :title="$t('theme.title')">
-      <SimpleButton v-for="theme of themes" :key="theme.name"
-                    :active="appState.theme === theme.value"
-                    @action="$bluemap.setTheme(theme.value); $bluemap.saveUserSettings();"
-      >{{theme.name}}</SimpleButton>
     </Group>
 
     <Group :title="$t('screenshot.title')">
@@ -65,18 +52,12 @@
 </template>
 
 <script>
+import ViewButtons from "../MapUi/ViewButtons.vue";
 import Group from "./Group.vue";
 import SimpleButton from "./SimpleButton.vue";
 import Slider from "./Slider.vue";
 import SwitchButton from "./SwitchButton.vue";
 import {i18n, setLanguage} from "../../i18n";
-
-const themes = [
-  {get name(){ return i18n.t("theme.default")}, value: null},
-  {get name(){ return i18n.t("theme.dark")}, value: 'dark'},
-  {get name(){ return i18n.t("theme.light")}, value: 'light'},
-  {get name(){ return i18n.t("theme.contrast")}, value: 'contrast'},
-];
 
 const qualityStages = [
   {get name(){ return i18n.t("resolution.high")}, value: 2},
@@ -86,7 +67,7 @@ const qualityStages = [
 
 export default {
 name: "SettingsMenu",
-  components: {SwitchButton, Slider, SimpleButton, Group},
+  components: {ViewButtons, SwitchButton, Slider, SimpleButton, Group},
   data() {
     return {
       appState: this.$bluemap.appState,
@@ -103,7 +84,6 @@ name: "SettingsMenu",
       languages: i18n.languages,
 
       qualityStages: qualityStages,
-      themes: themes,
     }
   },
   computed: {

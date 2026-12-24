@@ -45,19 +45,8 @@ export default {
   },
   computed: {
     markerLabel() {
-      switch (this.marker.type) {
-        case "player" : return this.marker.name;
-        default : break;
-      }
-
-      if (this.marker.label){
-        let strippedLabel = /^(?:<[^>]*>\s*)*([^<>]*\S[^<>]*)(?:<|$)/gi.exec(this.marker.label);
-        if (strippedLabel && strippedLabel.length > 1) {
-          return strippedLabel[1];
-        }
-      }
-
-      return this.marker.id;
+      if (this.marker.type === "player") return this.marker.name;
+      return this.marker.label || this.marker.id;
     },
     position() {
       return (v) => {
@@ -92,6 +81,7 @@ export default {
       }
 
       cm.position.copy(this.marker.position);
+      this.$bluemap.setIsoTarget(cm.position);
     },
     steve(event) {
       event.target.src = "assets/steve.png";

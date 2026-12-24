@@ -90,6 +90,7 @@ export class Marker extends Object3D {
      * @returns {number}
      */
     static calculateDistanceToCameraPlane (position, camera) {
+        if (camera.isOrthographicCamera) return camera.distance;
         Marker._posRelativeToCamera.subVectors(position, camera.position);
         camera.getWorldDirection(Marker._cameraDirection);
         return Marker._posRelativeToCamera.dot(Marker._cameraDirection);
