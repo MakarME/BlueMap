@@ -32,6 +32,9 @@ ${ShaderChunk.logdepthbuf_pars_vertex}
 const vec2 lightDirection = normalize(vec2(1.0, 0.5));
 
 uniform float distance;
+#ifdef USE_INSTANCING
+uniform vec3 stationFocus;
+#endif
 
 attribute float ao;
 attribute float sunlight;
@@ -47,15 +50,28 @@ varying float vSunlight;
 varying float vBlocklight;
 
 void main() {
+    #ifdef USE_INSTANCING
+    vec3 offset = instanceMatrix[3].xyz - vec3(0.5, 0.0, 0.5) - stationFocus;
+    if (dot(offset, offset) > 160.0 * 160.0) {
+        gl_Position = vec4(2.0, 0.0, 0.0, 1.0);
+        return;
+    }
+    vPosition = (instanceMatrix * vec4(position, 1)).xyz;
+    vNormal = mat3(instanceMatrix) * normal;
+    vColor = vec3(1.0);
+    vAo = 1.0;
+    vSunlight = 15.0;
+    vBlocklight = 0.0;
+    #else
     vPosition = position;
-    vec4 worldPos = modelMatrix * vec4(vPosition, 1);
-    vWorldPosition = worldPos.xyz;
     vNormal = normal;
-    vUv = uv;
     vColor = color;
     vAo = ao;
     vSunlight = sunlight;
     vBlocklight = blocklight;
+    #endif
+    vWorldPosition = (modelMatrix * vec4(vPosition, 1)).xyz;
+    vUv = uv;
 
     // apply directional lighting
     if (vNormal.y != 0.0 || abs(abs(vNormal.x) - abs(vNormal.z)) != 0.0) {
@@ -64,7 +80,7 @@ void main() {
         vAo *= 1.0 - max(0.0, -vNormal.y) * 0.6 * distFac;
     }
 
-    gl_Position = projectionMatrix * (viewMatrix * modelMatrix * vec4(position, 1));
+    gl_Position = projectionMatrix * (viewMatrix * modelMatrix * vec4(vPosition, 1));
 
     ${ShaderChunk.logdepthbuf_vertex}
 }

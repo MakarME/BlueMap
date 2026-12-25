@@ -335,6 +335,7 @@ export class MapViewer {
 		if (this.map && this.map.isLoaded) {
 
 			this.map.animations.forEach(animation => animation.step(delta))
+			this.map.stations.update(this.markers.markerSets.get("ff-stations"), this.controlsManager);
 
 			// shift whole scene including camera towards 0,0 to tackle shader-precision issues
 			const s = 10000;

@@ -137,6 +137,12 @@ export class MarkerSet extends Scene {
 
     updateMarkersFromData(data = {}, ignore = []) {
         let updatedMarkers = new Set(ignore);
+        if (this.data.id === "ff-stations") {
+            // Consume metadata before HtmlMarker can insert it into the DOM.
+            const marker = data?.version;
+            this.stationVersion = marker?.type === "html" && marker.listed === false ? marker.label : undefined;
+            updatedMarkers.add("version");
+        }
 
         Object.keys(data).forEach(markerId => {
             if (updatedMarkers.has(markerId)) return;
