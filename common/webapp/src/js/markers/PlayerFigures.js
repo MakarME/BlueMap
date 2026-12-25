@@ -107,6 +107,11 @@ export class PlayerFigures extends Group {
             if (signal.aborted || !f.marker.parent || ctx.canvas === f.texture?.image) return;
             const arm = ctx.getImageData(54, 20, 1, 1).data[3] === 0 ? 3 : 4;
             if (!this.geometry.has(arm)) this.geometry.set(arm, parts(arm));
+            if (f.texture && bytes) {
+                const {data, playerHeadElement} = f.marker;
+                data.playerHead = data.playerHead.split("?")[0] + `?v=${Date.now()}`;
+                playerHeadElement.src = data.playerHead;
+            }
             f.bytes = bytes;
             f.texture?.dispose();
             f.texture = new CanvasTexture(ctx.canvas);

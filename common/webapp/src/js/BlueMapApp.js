@@ -423,16 +423,19 @@ export class BlueMapApp {
         const map = this.mapViewer.map;
         if (!map) return;
 
+        const {playerMarkerManager, markerFileManager} = this;
         this.mapEventSource = new EventSource(map.data.liveDataRoot + "/live/sse");
         this.mapEventSource.addEventListener("error", () => {
             alert(this.events, "SSE event source error - enabling polling", "debug");
-            this.playerMarkerManager.resumeAutoUpdates();
-            this.markerFileManager.resumeAutoUpdates();
+            playerMarkerManager.resumeAutoUpdates();
+            markerFileManager.resumeAutoUpdates();
         });
         this.mapEventSource.addEventListener("open", () => {
             alert(this.events, "Connected to SSE event source - disabling polling", "debug");
-            this.playerMarkerManager.pauseAutoUpdates();
-            this.markerFileManager.pauseAutoUpdates();
+            playerMarkerManager.pauseAutoUpdates();
+            markerFileManager.pauseAutoUpdates();
+            playerMarkerManager.update();
+            markerFileManager.update();
         });
 
         this.mapEventSource.addEventListener("tile", ({ data }) => {
@@ -449,11 +452,11 @@ export class BlueMapApp {
         });
 
         this.mapEventSource.addEventListener("player", ({ data }) => {
-            this.playerMarkerManager.updateFromData(JSON.parse(data));
+            playerMarkerManager.updateFromEvent(JSON.parse(data));
         });
 
         this.mapEventSource.addEventListener("marker", ({ data }) => {
-            this.markerFileManager.updateFromData(JSON.parse(data));
+            markerFileManager.updateFromEvent(JSON.parse(data));
         });
     }
 

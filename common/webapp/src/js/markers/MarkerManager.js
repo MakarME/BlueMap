@@ -44,6 +44,7 @@ export class MarkerManager {
         this.fileUrl = fileUrl;
         this.events = events;
         this.disposed = false;
+        this._revision = 0;
 
         /** @type {NodeJS.Timeout} */
         this._updateInterval = null;
@@ -104,9 +105,19 @@ export class MarkerManager {
      * @returns {Promise<object>} - A promise completing when the markers finished updating
      */
     update() {
+        if (this.disposed) return Promise.resolve(false);
+        const revision = ++this._revision;
+        const current = () => !this.disposed && revision === this._revision;
         return this.loadMarkerFile()
-            .then(markerFileData => !this.disposed && this.updateFromData(markerFileData))
-            .catch(() => { if (!this.disposed) this.clear(); });
+            .then(markerFileData => current() && this.updateFromData(markerFileData))
+            .catch(() => { if (current()) this.clear(); });
+    }
+
+    updateFromEvent(markerData) {
+        if (this.disposed) return;
+        // A stream snapshot supersedes any pending file load, including its error handler.
+        ++this._revision;
+        return this.updateFromData(markerData);
     }
 
     /**
