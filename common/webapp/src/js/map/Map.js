@@ -37,6 +37,7 @@ import {RevalidatingFileLoader} from "../util/RevalidatingFileLoader";
 import {alert, dispatchEvent, getPixel, hashTile, stringToImage, vecArrToObj} from "../util/Utils";
 import {TileManager} from "./TileManager";
 import {StationLayer} from "./StationLayer";
+import {PlayerFigures} from "../markers/PlayerFigures";
 import {TileLoader} from "./TileLoader";
 import {LowresTileLoader} from "./LowresTileLoader";
 import {reactive} from "vue";
@@ -155,7 +156,8 @@ export class Map {
 								}
 
                 this.stations = new StationLayer(this.data.mapDataRoot, uniforms);
-                this.hiresTileManager.scene.add(this.stations);
+                this.figures = new PlayerFigures(this.data.mapDataRoot, uniforms);
+                this.hiresTileManager.scene.add(this.stations, this.figures);
                 alert(this.events, `Map '${this.data.id}' is loaded.`, "fine");
             });
 	}
@@ -406,6 +408,8 @@ export class Map {
 	}
 
 	unload() {
+		this.figures?.dispose();
+		this.figures = null;
 		this.stations?.dispose();
 		this.stations = null;
 		if (this.hiresTileManager) this.hiresTileManager.unload();

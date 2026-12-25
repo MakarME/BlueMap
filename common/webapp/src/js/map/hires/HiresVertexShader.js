@@ -58,6 +58,11 @@ void main() {
     }
     vPosition = (instanceMatrix * vec4(position, 1)).xyz;
     vNormal = mat3(instanceMatrix) * normal;
+    #elif defined(PLAYER_FIGURE)
+    vPosition = position;
+    vNormal = normalize(mat3(modelMatrix) * normal);
+    #endif
+    #if defined(USE_INSTANCING) || defined(PLAYER_FIGURE)
     vColor = vec3(1.0);
     vAo = 1.0;
     vSunlight = 15.0;

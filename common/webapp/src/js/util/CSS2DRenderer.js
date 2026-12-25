@@ -130,14 +130,20 @@ var CSS2DRenderer = function (events = null) {
             vector.applyMatrix4( viewProjectionMatrix );
 
             var element = object.element;
-            var style = 'translate(' + ( vector.x * _widthHalf + _widthHalf - object.anchor.x) + 'px,' + ( - vector.y * _heightHalf + _heightHalf - object.anchor.y ) + 'px)';
+            const x = vector.x * _widthHalf + _widthHalf - object.anchor.x, y = -vector.y * _heightHalf + _heightHalf - object.anchor.y;
+            var style = 'translate(' + x + 'px,' + y + 'px)';
 
             element.style.WebkitTransform = style;
             element.style.MozTransform = style;
             element.style.oTransform = style;
             element.style.transform = style;
 
-            element.style.display = ( parentVisible && object.visible && vector.z >= - 1 && vector.z <= 1 && element.style.opacity !== "0" ) ? '' : 'none';
+            const city = scene.cities?.boxes.get(element), enabled = parentVisible && object.visible && element.style.opacity !== "0";
+            if (city) {
+                const visible = enabled && vector.setFromMatrixPosition(object.matrixWorld).applyMatrix4(viewMatrix).z < 0;
+                scene.cities.dirty ||= city.x !== x || city.y !== y || city.visible !== visible;
+                Object.assign(city, {x, y, visible});
+            } else element.style.display = enabled && vector.z >= -1 && vector.z <= 1 ? '' : 'none';
 
             var objectData = {
                 distanceToCameraSquared: getDistanceToSquared( camera, object )
@@ -224,6 +230,7 @@ var CSS2DRenderer = function (events = null) {
         viewProjectionMatrix.multiplyMatrices( camera.projectionMatrix, viewMatrix );
 
         renderObject( scene, scene, camera, true );
+        if (scene.cities?.dirty) scene.cities.layout();
         zOrder( scene );
 
     };

@@ -36,6 +36,7 @@ import {LOWRES_FRAGMENT_SHADER} from "./map/lowres/LowresFragmentShader";
 import {CombinedCamera} from "./util/CombinedCamera";
 import {CSS2DRenderer} from "./util/CSS2DRenderer";
 import {MarkerSet} from "./markers/MarkerSet";
+import {PLAYER_MARKER_SET_ID} from "./markers/PlayerMarkerManager";
 import {reactive} from "vue";
 import WebGL from "three/addons/capabilities/WebGL";
 
@@ -336,6 +337,7 @@ export class MapViewer {
 
 			this.map.animations.forEach(animation => animation.step(delta))
 			this.map.stations.update(this.markers.markerSets.get("ff-stations"), this.controlsManager);
+			this.map.figures.update(this.markers.markerSets.get(PLAYER_MARKER_SET_ID), this.controlsManager, delta);
 
 			// shift whole scene including camera towards 0,0 to tackle shader-precision issues
 			const s = 10000;

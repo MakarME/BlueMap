@@ -32,10 +32,12 @@ ${ShaderChunk.logdepthbuf_pars_vertex}
 uniform sampler2D textureImage;
 uniform vec2 tileSize;
 uniform vec2 textureSize;
+uniform float lod;
 
 varying vec3 vPosition;
 varying vec3 vWorldPosition;
 varying float vDistance;
+varying float vMissing;
 
 float metaToHeight(vec4 meta) {
 	float heightUnsigned = meta.g * 65280.0 + meta.b * 255.0;
@@ -53,8 +55,32 @@ vec2 posToMetaUV(vec2 pos) {
 void main() {
 	vPosition = position;
 	
-	vec4 meta = texture(textureImage, posToMetaUV(position.xz));
-	vPosition.y = metaToHeight(meta) + 1.0 - position.x * 0.0001 - position.z * 0.0002; //including small offset-tilt to prevent z-fighting
+	vec2 pos = position.xz;
+	ivec2 pixel = ivec2(min(pos, tileSize));
+	float alpha = texelFetch(textureImage, pixel, 0).a;
+	vMissing = float(alpha == 0.0);
+	if (vMissing > 0.0) {
+		const ivec2 directions[8] = ivec2[8](
+			ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1),
+			ivec2(1, 1), ivec2(-1, 1), ivec2(1, -1), ivec2(-1, -1));
+		vec2 meshStep = (tileSize + 1.0) / ceil(50.0 / lod);
+		const float rings[5] = float[5](0.0, 0.125, 0.25, 0.5, 1.0);
+		for (int ring = 0; ring < 5 && vMissing > 0.0; ring++) {
+			ivec2 radius = max(ivec2(1), ivec2(ceil(meshStep * rings[ring])));
+			for (int i = 0; i < 8; i++) {
+				ivec2 p = clamp(pixel + directions[i] * radius, ivec2(0), ivec2(tileSize));
+				alpha = texelFetch(textureImage, p, 0).a;
+				if (alpha == 0.0) continue;
+				pos = vec2(p) + 0.5;
+				vMissing = 0.0;
+				break;
+			}
+		}
+	}
+	vec4 meta = texture(textureImage, posToMetaUV(pos));
+	float height = metaToHeight(meta);
+	if (lod > 1.0 && alpha > 0.0 && alpha < 1.0) height /= alpha;
+	vPosition.y = height + 1.0 - position.x * 0.0001 - position.z * 0.0002; //including small offset-tilt to prevent z-fighting
 	
 	vec4 worldPos = modelMatrix * vec4(vPosition, 1);
 	vec4 viewPos = viewMatrix * worldPos;

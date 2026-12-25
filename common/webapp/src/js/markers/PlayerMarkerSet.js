@@ -69,7 +69,8 @@ export class PlayerMarkerSet extends MarkerSet {
 
     updatePlayerMarkerFromData(markerData) {
         let playerUuid = markerData.uuid;
-        if (!playerUuid) throw new Error("player-data has no uuid!");
+        if (typeof playerUuid !== "string" || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(playerUuid))
+            throw new Error("Invalid player UUID");
         let markerId = this.getPlayerMarkerId(playerUuid);
 
         /** @type PlayerMarker */

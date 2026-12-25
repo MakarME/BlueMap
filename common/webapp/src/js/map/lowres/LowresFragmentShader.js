@@ -57,6 +57,7 @@ uniform bool chunkBorders;
 varying vec3 vPosition;
 varying vec3 vWorldPosition;
 varying float vDistance;
+varying float vMissing;
 
 float metaToHeight(vec4 meta) {
 	float heightUnsigned = meta.g * 65280.0 + meta.b * 255.0;
@@ -96,9 +97,17 @@ void main() {
 	vec4 meta = texture(textureImage, posToMetaUV(vPosition.xz));
 	
 	float height = metaToHeight(meta);
+	if (lod > 1.0 && color.a > 0.0 && color.a < 1.0) height /= color.a;
+	if (vMissing > 0.0 && abs(vPosition.y - (height + 1.0)) > 4.0) discard;
 	
 	float heightX = metaToHeight(texture(textureImage, posToMetaUV(vPosition.xz + vec2(1.0, 0.0))));
 	float heightZ = metaToHeight(texture(textureImage, posToMetaUV(vPosition.xz + vec2(0.0, 1.0))));
+	float alphaX = texture(textureImage, posToColorUV(vPosition.xz + vec2(1.0, 0.0))).a;
+	float alphaZ = texture(textureImage, posToColorUV(vPosition.xz + vec2(0.0, 1.0))).a;
+	if (alphaX == 0.0) heightX = height;
+	else if (lod > 1.0 && alphaX < 1.0) heightX /= alphaX;
+	if (alphaZ == 0.0) heightZ = height;
+	else if (lod > 1.0 && alphaZ < 1.0) heightZ /= alphaZ;
 	float heightDiff = ((height - heightX) + (height - heightZ)) / lodScale;
 	float shade = clamp(heightDiff * 0.06, -0.2, 0.04);
 	

@@ -23,6 +23,7 @@
  * THE SOFTWARE.
  */
 import { MarkerManager } from "./MarkerManager";
+import { updateCities } from "./CityLabels";
 import { PLAYER_MARKER_SET_ID } from "./PlayerMarkerManager";
 
 export class NormalMarkerManager extends MarkerManager {
@@ -45,11 +46,12 @@ export class NormalMarkerManager extends MarkerManager {
      */
     updateFromData(markerData) {
         this.root.updateMarkerSetsFromData(markerData, [PLAYER_MARKER_SET_ID, "bm-popup-set"]);
+        if (this.root.cities || this.root.markerSets.has("ff-cities")) updateCities(this.root);
         return true;
     }
 
     clear() {
-        this.root.updateMarkerSetsFromData({}, [PLAYER_MARKER_SET_ID, "bm-popup-set"]);
+        this.updateFromData({});
     }
 
 }

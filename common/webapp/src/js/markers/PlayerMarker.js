@@ -109,6 +109,12 @@ export class PlayerMarker extends Marker {
         // animate position update
         let pos = markerData.position || {};
         let rot = markerData.rotation || {};
+        this.tween?.cancel();
+        this.figureTarget = null;
+        if (![pos.x, pos.y, pos.z].every(Number.isFinite)) throw new Error("Invalid player position");
+        if ([rot.yaw, rot.pitch, rot.roll].every(Number.isFinite)) this.figureTarget = markerData;
+        else rot = {};
+        const yaw = (rot.yaw || 0) % 360;
         if (!this.position.x && !this.position.y && !this.position.z) {
             this.position.set(
                 pos.x || 0,
@@ -116,7 +122,7 @@ export class PlayerMarker extends Marker {
                 pos.z || 0
             );
             this.data.rotation.pitch = rot.pitch || 0;
-            this.data.rotation.yaw = rot.yaw || 0;
+            this.data.rotation.yaw = yaw;
         } else {
             let startPos = {
                 x: this.position.x,
@@ -130,13 +136,13 @@ export class PlayerMarker extends Marker {
                 y: ((pos.y || 0) + 1.8) - startPos.y,
                 z: (pos.z || 0) - startPos.z,
                 pitch: (rot.pitch || 0) - startPos.pitch,
-                yaw: (rot.yaw || 0) - startPos.yaw
+                yaw: (yaw - startPos.yaw) % 360
             }
-            while (deltaPos.yaw > 180) deltaPos.yaw -= 360;
-            while (deltaPos.yaw < -180) deltaPos.yaw += 360;
+            if (deltaPos.yaw > 180) deltaPos.yaw -= 360;
+            if (deltaPos.yaw < -180) deltaPos.yaw += 360;
 
             if (deltaPos.x || deltaPos.y || deltaPos.z || deltaPos.pitch || deltaPos.yaw) {
-                animate(progress => {
+                this.tween = animate(progress => {
                     let ease = EasingFunctions.easeInOutCubic(progress);
                     this.position.set(
                         startPos.x + deltaPos.x * ease || 0,
@@ -160,6 +166,7 @@ export class PlayerMarker extends Marker {
     }
 
     dispose() {
+        this.tween?.cancel();
         super.dispose();
 
         let element = this.elementObject.element;
