@@ -220,6 +220,16 @@ export class MapViewer {
 			let hiresHit = null;
 			let covered = false;
 
+			// Territories lie over their blocks, so a block hit goes first.
+			const stations = this.map.stations;
+			const front = intersects.find(i => i.object.parent === stations ? stations.visible : i.object.userData?.tileUrl && i.object.visible);
+			if (front?.station) {
+				dispatchEvent(this.events, "bluemapMapInteraction", {
+					data, hit: front, hiresHit: front, lowresHits, intersections: intersects, ray: this.raycaster.ray
+				});
+				return;
+			}
+
 			for (let i = 0; i < intersects.length; i++) {
 				if (intersects[i].object){
 					let object = intersects[i].object;

@@ -104,10 +104,15 @@ export class PopupMarker extends Marker {
 
         if (!int) return;
 
-        this.position
-            .copy(int.pointOnLine || int.point)
-            .add(evt.detail.ray.direction.clone().multiplyScalar(0.05))
-            .floor();
+        const station = int.station;
+        if (station) {
+            this.position.copy(station);
+        } else {
+            this.position
+                .copy(int.pointOnLine || int.point)
+                .add(evt.detail.ray.direction.clone().multiplyScalar(0.05))
+                .floor();
+        }
 
         //this.elementObject.position
             //.copy(evt.detail.intersection.pointOnLine || evt.detail.intersection.point)
@@ -216,7 +221,7 @@ export class PopupMarker extends Marker {
 
             if (isHires) {
                 let hrPath = evt.detail.hiresHit?.object?.userData?.tileUrl;
-                info += `<div>${hrPath}</div>`;
+                if (hrPath) info += `<div>${hrPath}</div>`;
             }
 
             if (evt.detail.lowresHits) {
@@ -232,6 +237,12 @@ export class PopupMarker extends Marker {
                     ${info}
                 </div>
             `;
+        }
+
+        if (station) {
+            const name = document.createElement("div");
+            name.textContent = int.stationName;
+            this.element.querySelector(".group").prepend(name);
         }
 
         if (this.appState.debug){

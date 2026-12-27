@@ -1,11 +1,10 @@
-import {BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, NearestFilter,
+import {BoxGeometry, BufferGeometry, DataTexture, Euler, Float32BufferAttribute, Group, InstancedMesh, Matrix4, NearestFilter,
     ShaderMaterial, Texture, Vector3} from "three";
 import {HIRES_VERTEX_SHADER} from "./hires/HiresVertexShader.js";
 import {HIRES_FRAGMENT_SHADER} from "./hires/HiresFragmentShader.js";
 
 const directions = ["north", "east", "south", "west"];
 const limit = 2000;
-let models;
 
 function check(valid) {
     if (!valid) throw new Error("Invalid station data");
@@ -24,7 +23,7 @@ const tuple = (a, n) => Array.isArray(a) && a.length === n && a.every(finiteFloa
 async function modelParts({textures, elements}) {
     check(record(textures) && Array.isArray(elements));
     const parts = new Map();
-    for (const {from, to, faces} of elements) {
+    for (const {from, to, faces, rotation: transform} of elements) {
         check(tuple(from, 3) && tuple(to, 3) && record(faces));
         check(from.every((v, i) => v <= to[i]));
         const [x,y,z] = from, [X,Y,Z] = to;
@@ -37,6 +36,19 @@ async function modelParts({textures, elements}) {
             up:    [[x,Y,z], [x,Y,Z], [X,Y,Z], [X,Y,z]],
             down:  [[x,y,Z], [x,y,z], [X,y,z], [X,y,Z]]
         };
+        if (transform !== undefined) {
+            const {origin, x, y, z} = transform;
+            check(tuple(origin, 3) && [x,y,z].every(Number.isFinite));
+            const pivot = new Vector3(...origin);
+            const radians = Math.PI / 180;
+            const angles = new Euler(x * radians, y * radians, z * radians, "ZYX");
+            for (const face of Object.values(corners)) {
+                for (const corner of face) {
+                    new Vector3(...corner).sub(pivot).applyEuler(angles).add(pivot).toArray(corner);
+                    check(corner.every(finiteFloat));
+                }
+            }
+        }
         for (const [side, {uv, texture, rotation = 0}] of Object.entries(faces)) {
             check(Object.hasOwn(corners, side) && tuple(uv, 4) && uv.every(v => v >= 0 && v <= 16));
             check([0,90,180,270].includes(rotation) && typeof texture === "string" && Object.hasOwn(textures, texture));
@@ -61,29 +73,32 @@ async function modelParts({textures, elements}) {
     return parts;
 }
 
-async function loadModels(signal) {
-    const data = await json("ff-station-models.json", signal);
+async function loadModels(url, signal) {
+    const data = await json(url, signal);
     check(record(data));
     const result = new Map();
     for (const [kind, model] of Object.entries(data)) {
-        if (kind in Object.prototype || kind === "prototype") continue;
         signal.throwIfAborted();
-        try { result.set(kind, await modelParts(model)); } catch { continue; }
+        const name = model?.name;
+        const label = typeof name === "string" && name.trim() && name.length <= 100 ? name : kind;
+        let parts = null;
+        try { parts = await modelParts(model); } catch { /* Use the fallback cube. */ }
+        result.set(kind, {name: label, parts});
     }
     signal.throwIfAborted();
-    check(result.size);
-    if (result.size !== Object.keys(data).length) console.debug("Skipped invalid station models");
-    models = result;
     return result;
 }
 
-function createMesh(parts, uniforms) {
-    const geometry = new BufferGeometry(), positions = [], uvs = [], materials = [];
-    for (const part of parts.values()) {
-        geometry.addGroup(positions.length / 3, part.positions.length / 3, materials.length);
-        for (const p of part.positions) positions.push(p / 16);
-        for (const v of part.uvs) uvs.push(v / 16);
-        const texture = new Texture(part.image);
+function createMesh({parts, name}, uniforms) {
+    const geometry = parts ? new BufferGeometry() : new BoxGeometry().translate(0, 0.5, 0);
+    const positions = [], uvs = [], materials = [];
+    for (const part of parts?.values() ?? [null]) {
+        if (part) {
+            geometry.addGroup(positions.length / 3, part.positions.length / 3, materials.length);
+            for (const p of part.positions) positions.push(p / 16);
+            for (const v of part.uvs) uvs.push(v / 16);
+        }
+        const texture = part ? new Texture(part.image) : new DataTexture(new Uint8Array([211,211,211,255]), 1, 1);
         texture.magFilter = texture.minFilter = NearestFilter;
         texture.flipY = texture.generateMipmaps = false;
         texture.needsUpdate = true;
@@ -92,21 +107,39 @@ function createMesh(parts, uniforms) {
             uniforms: {...uniforms, textureImage: {value: texture}, animationFrameHeight: {value: 1}}
         }));
     }
-    geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-    geometry.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
-    geometry.translate(-0.5, 0, -0.5);
-    geometry.computeVertexNormals();
+    if (parts) {
+        geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+        geometry.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
+        geometry.translate(-0.5, 0, -0.5);
+        geometry.computeVertexNormals();
+    } else {
+        geometry.clearGroups();
+        geometry.addGroup(0, geometry.index.count, 0);
+    }
     const mesh = new InstancedMesh(geometry, materials, limit);
-    mesh.raycast = () => {};
+    mesh.stations = [];
+    mesh.raycast = (raycaster, intersects) => {
+        const hits = [];
+        InstancedMesh.prototype.raycast.call(mesh, raycaster, hits);
+        const focus = uniforms.stationFocus.value.clone().add(mesh.parent.position);
+        for (const hit of hits) {
+            const station = mesh.stations[hit.instanceId];
+            // Match the shader's distance cutoff between rebuilds.
+            if (focus.distanceToSquared(station) > 160 ** 2) continue;
+            hit.station = station;
+            hit.stationName = name;
+            intersects.push(hit);
+        }
+    };
     mesh.count = 0;
     return mesh;
 }
 
 function indexStations(stations, kinds) {
-    check(Array.isArray(stations) && stations.length <= 50000);
+    check(Array.isArray(stations));
     const chunks = new Map();
     let skipped = 0;
-    for (const row of stations) {
+    for (const row of stations.slice(0, 50000)) {
         const [kind,x,y,z,facing] = Array.isArray(row) && row.length === 5 ? row : [];
         const turn = directions.indexOf(facing);
         if (!kinds.has(kind) || turn < 0 || ![x,y,z].every(Number.isInteger)
@@ -128,33 +161,41 @@ export class StationLayer extends Group {
         this.root = root;
         this.uniforms = {...uniforms, stationFocus: {value: new Vector3()}};
         this.meshes = new Map();
-        this.controller = new AbortController();
     }
 
-    async load(version) {
-        const request = this.request = {version};
-        const {signal} = this.controller;
+    async load(version, models) {
+        this.request?.controller.abort();
+        if (models !== this.request?.models) {
+            this.chunks = null;
+            this.disposeMeshes();
+            this.models = null;
+        }
+        const controller = new AbortController();
+        this.request = {version, models, controller};
+        const {signal} = controller;
         try {
-            this.modelFile ??= models ?? loadModels(signal);
-            const kinds = await this.modelFile;
-            if (signal.aborted || request !== this.request) return;
-            const data = await json(`${this.root}/assets/ff-stations.json?v=${version}`, signal);
-            if (signal.aborted || request !== this.request) return;
+            const [kinds, data] = await Promise.all([
+                loadModels(`${this.root}/assets/ff-block-models.json?v=${models}`, signal),
+                json(`${this.root}/assets/ff-stations.json?v=${version}`, signal)
+            ]);
+            if (signal.aborted) return;
             this.chunks = indexStations(data.stations, kinds);
+            this.models = kinds;
             this.center = null;
         } catch (error) {
-            if (signal.aborted || request !== this.request) return;
-            this.modelFile = null;
+            if (signal.aborted) return;
+            controller.abort();
             console.debug("Failed to load stations", error);
         }
     }
 
     update(set, controls) {
         const version = set?.stationVersion;
+        const models = set?.stationModels;
         this.visible = false;
         if (set?.visible !== true || controls.distance >= 250) return;
-        if (typeof version !== "string" || !/^[0-9a-f]{16}$/.test(version)) return;
-        if (version !== this.request?.version) this.load(version);
+        if (![version, models].every(v => typeof v === "string" && /^[0-9a-f]{16}$/.test(v))) return;
+        if (version !== this.request?.version || models !== this.request.models) this.load(version, models);
         if (!this.chunks) return;
         const point = controls.distance === 0 ? controls.camera.position : controls.position;
         try {
@@ -180,17 +221,22 @@ export class StationLayer extends Group {
         near.sort((a,b) => a.d2 - b.d2);
         // Keep float instance translations local even at the world border.
         this.position.set(Math.floor(point.x), 0, Math.floor(point.z));
-        for (const mesh of this.children) mesh.count = 0;
+        for (const mesh of this.children) {
+            mesh.count = 0;
+            mesh.stations.length = 0;
+        }
         const matrix = new Matrix4();
-        for (const {kind,x,y,z,turn} of near.slice(0, limit)) {
+        for (const station of near.slice(0, limit)) {
+            const {kind,x,y,z,turn} = station;
             let mesh = this.meshes.get(kind);
             if (!mesh) {
-                mesh = createMesh(models.get(kind), this.uniforms);
+                mesh = createMesh(this.models.get(kind), this.uniforms);
                 this.meshes.set(kind, mesh);
                 this.add(mesh);
             }
             matrix.makeRotationY(-turn * Math.PI / 2);
             matrix.setPosition(x + 0.5 - this.position.x, y, z + 0.5 - this.position.z);
+            mesh.stations.push(station);
             mesh.setMatrixAt(mesh.count++, matrix);
         }
         for (const mesh of this.children) {
@@ -200,9 +246,7 @@ export class StationLayer extends Group {
         }
     }
 
-    dispose() {
-        this.controller.abort();
-        this.removeFromParent();
+    disposeMeshes() {
         for (const mesh of this.children) {
             mesh.dispose();
             mesh.geometry.dispose();
@@ -211,5 +255,14 @@ export class StationLayer extends Group {
                 material.dispose();
             }
         }
+        this.clear();
+        this.meshes.clear();
+    }
+
+    dispose() {
+        this.request?.controller.abort();
+        this.removeFromParent();
+        this.disposeMeshes();
+        this.models = this.chunks = null;
     }
 }
