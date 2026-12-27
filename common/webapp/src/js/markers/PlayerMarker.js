@@ -25,6 +25,7 @@
 import {Marker} from "./Marker";
 import {CSS2DObject} from "../util/CSS2DRenderer";
 import {animate, EasingFunctions, htmlToElement} from "../util/Utils";
+import {EARTH_WIDTH} from "../map/EarthDimensions";
 
 export class PlayerMarker extends Marker {
 
@@ -115,7 +116,9 @@ export class PlayerMarker extends Marker {
         if ([rot.yaw, rot.pitch, rot.roll].every(Number.isFinite)) this.figureTarget = markerData;
         else rot = {};
         const yaw = (rot.yaw || 0) % 360;
-        if (!this.position.x && !this.position.y && !this.position.z) {
+        // The east and west edges meet, so a seam crossing skips the tween.
+        const crossedEdge = Math.abs(pos.x - this.position.x) > EARTH_WIDTH / 2;
+        if (crossedEdge || (!this.position.x && !this.position.y && !this.position.z)) {
             this.position.set(
                 pos.x || 0,
                 (pos.y || 0) + 1.8,

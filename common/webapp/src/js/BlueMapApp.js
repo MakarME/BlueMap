@@ -28,6 +28,7 @@ import {ISO_ANGLE, MapControls} from "./controls/map/MapControls";
 import {FreeFlightControls} from "./controls/freeflight/FreeFlightControls";
 import {MathUtils, Vector3} from "three";
 import {Map as BlueMapMap} from "./map/Map";
+import {EARTH_WIDTH, EARTH_HEIGHT} from "./map/EarthDimensions";
 import {alert, animate, EasingFunctions, hashTile} from "./util/Utils";
 import {MainMenu} from "./MainMenu";
 import {PopupMarker} from "./PopupMarker";
@@ -283,6 +284,7 @@ export class BlueMapApp {
         this.cancelViewAnimations();
         let map = this.mapViewer.map;
         let controls = this.mapViewer.controlsManager;
+        const flat = map?.hasView("flat");
 
         if (map) {
             controls.position.set(map.data.startPos.x, 0, map.data.startPos.z);
@@ -296,8 +298,18 @@ export class BlueMapApp {
         controls.controls = this.mapControls;
         this.appState.controls.state = "perspective";
 
-        if (this.settings.defaultToFlatView && map.hasView("flat")) {
+        if (flat) {
             this.setFlatView();
+            const {aspect, fov, zoom} = controls.camera;
+            const [minX, maxX, minZ, maxZ] = aspect < 1
+                ? [-1138, 2730, -3277, 1638]
+                : [-EARTH_WIDTH / 2, EARTH_WIDTH / 2, -EARTH_HEIGHT / 2, EARTH_HEIGHT / 2];
+            controls.position.set((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
+
+            // Invert CombinedCamera's orthographic height to fit both axes with padding.
+            const height = 1.06 * Math.max(maxZ - minZ, (maxX - minX) / aspect);
+            const distance = height * zoom / (2 * Math.tan(MathUtils.DEG2RAD * fov / 2));
+            controls.distance = MathUtils.clamp(distance, this.settings.minZoomDistance, this.settings.maxZoomDistance);
         }
 
         else if (map.hasView("iso")) {
@@ -305,10 +317,7 @@ export class BlueMapApp {
         }
 
         else if (!map.hasView("perspective")) {
-            if (map.hasView("flat"))
-                this.setFlatView();
-            else
-                this.setFreeFlight();
+            this.setFreeFlight();
         }
 
         this.updatePageAddress();
